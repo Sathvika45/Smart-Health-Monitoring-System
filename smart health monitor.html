@@ -1,0 +1,43 @@
+import json
+import urllib3
+import time
+import boto3
+
+http = urllib3.PoolManager()
+sns = boto3.client('sns')
+
+TOPIC_ARN = "PASTE_YOUR_SNS_TOPIC_ARN_HERE"
+URL = "https://thiswebsitedoesnotexist1234.com"
+
+def lambda_handler(event, context):
+    start = time.time()
+    
+    try:
+        response = http.request('GET', URL)
+        status = response.status
+        response_time = time.time() - start
+        
+        if status != 200 or response_time > 2:
+            message = f"⚠️ Website Issue!\nStatus: {status}\nResponse Time: {response_time:.2f}s"
+            
+            sns.publish(
+                TopicArn=TOPIC_ARN,
+                Message=message,
+                Subject="Website Alert 🚨"
+            )
+            
+        return {
+            'statusCode': 200,
+            'body': f"Checked successfully: {status}"
+        }
+
+    except Exception as e:
+        sns.publish(
+            TopicArn=TOPIC_ARN,
+            Message=str(e),
+            Subject="Website Down 🚨"
+        )
+        return {
+            'statusCode': 500,
+            'body': "Error occurred"
+        }
